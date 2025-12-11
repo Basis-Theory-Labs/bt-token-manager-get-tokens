@@ -1,0 +1,28 @@
+name: 'Basis Theory Token Retriever'
+description: 'Retrieves tokens from Basis Theory API and sets them as environment variables in GitHub Actions workflows'
+author: 'Basis Theory'
+branding:
+  icon: 'key'
+  color: 'blue'
+
+inputs:
+  bt_api_key:
+    description: 'Basis Theory API key'
+    required: true
+  token_id:
+    description: 'The ID of the token to retrieve from Basis Theory'
+    required: true
+  parse_json:
+    description: 'Set to true to parse token.data as JSON and set multiple environment variables'
+    required: false
+    default: 'false'
+  cleanup:
+    description: 'Set to true to run cleanup mode (unsets tracked environment variables)'
+    required: false
+    default: 'false'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
+  post: 'dist/post.js'
+

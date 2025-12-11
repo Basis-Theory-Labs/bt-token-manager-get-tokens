@@ -1,0 +1,37 @@
+{
+  "name": "bt-gh-secrets-action",
+  "version": "1.0.0",
+  "description": "Basis Theory Token Retriever for GitHub Actions",
+  "main": "index.js",
+  "type": "commonjs",
+  "packageManager": "yarn@1.22.22",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "build": "rollup --config rollup.config.js",
+    "prepare": "yarn build",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
+  },
+  "keywords": [
+    "github-actions",
+    "basis-theory",
+    "secrets",
+    "token-retriever"
+  ],
+  "author": "",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": ""
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^29.0.0",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "jest": "^30.2.0",
+    "rollup": "^4.53.3"
+  }
+}
