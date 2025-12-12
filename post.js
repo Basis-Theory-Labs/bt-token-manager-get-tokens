@@ -5,7 +5,7 @@
  * to clean up tracked environment variables.
  * 
  * @author Basis Theory
- * @version 1.0.0
+ * @version Managed in version.txt (see lib/config.js)
  */
 
 const {

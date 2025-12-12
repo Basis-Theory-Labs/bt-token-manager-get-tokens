@@ -1,7 +1,8 @@
 'use strict';
 
 var require$$0 = require('fs');
-var require$$1 = require('crypto');
+var require$$1 = require('path');
+var require$$1$1 = require('crypto');
 
 function getDefaultExportFromCjs (x) {
 	return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, 'default') ? x['default'] : x;
@@ -20,6 +21,37 @@ var hasRequiredConfig;
 function requireConfig () {
 	if (hasRequiredConfig) return config;
 	hasRequiredConfig = 1;
+	const fs = require$$0;
+	const path = require$$1;
+
+	/**
+	 * Reads the version from version.txt file in the repository root.
+	 * 
+	 * @returns {string} The version string (e.g., "1.0.0").
+	 * @throws {Error} If version.txt cannot be read.
+	 */
+	function getVersion() {
+	  const versionPath = path.resolve(__dirname, '..', 'version.txt');
+	  
+	  const versionContent = fs.readFileSync(versionPath, 'utf8');
+	  if (!versionContent) {
+	    throw new Error(`Version file is empty or could not be read at: ${versionPath}`);
+	  }
+	  
+	  const version = versionContent.trim();
+	  if (!version) {
+	    throw new Error(`Version file contains only whitespace at: ${versionPath}`);
+	  }
+	  
+	  return version;
+	}
+
+	/**
+	 * Application version (read from version.txt in repository root).
+	 * @type {string}
+	 */
+	const VERSION = getVersion();
+
 	/**
 	 * Basis Theory API base URL.
 	 * @type {string}
@@ -46,6 +78,7 @@ function requireConfig () {
 	const INPUT_PREFIX = 'INPUT_';
 
 	config = {
+	  VERSION,
 	  BASIS_THEORY_API_URL,
 	  MIN_NODE_VERSION,
 	  TEMP_VARS_ENV_NAME,
@@ -98,7 +131,7 @@ function requireValidators () {
 	function validateGitHubActions() {
 	  const githubEnv = process.env.GITHUB_ENV;
 	  if (!githubEnv) {
-	    console.error('This script must be run in a GitHub Actions environment.');
+	    console.error('This must be run in a GitHub Actions environment.');
 	    process.exit(1);
 	  }
 	  return githubEnv;
@@ -348,7 +381,7 @@ function requireEnvManager () {
 	if (hasRequiredEnvManager) return envManager;
 	hasRequiredEnvManager = 1;
 	const fs = require$$0;
-	const crypto = require$$1;
+	const crypto = require$$1$1;
 	const config = requireConfig();
 	const { validateEnvVarName, normalizeEnvVarName } = requireValidators();
 
@@ -643,7 +676,7 @@ function requireLib () {
  * All vars are automatically masked and unset during cleanup.
  * 
  * @author Basis Theory
- * @version 1.0.0
+ * @version Managed in version.txt (see lib/config.js)
  * @requires Node.js 20+ (required by GitHub Actions, current LTS)
  */
 

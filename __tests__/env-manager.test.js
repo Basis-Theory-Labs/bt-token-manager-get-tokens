@@ -19,7 +19,26 @@ const { EnvManager } = require('../lib');
 const { config } = require('../lib');
 
 // Mock fs module to avoid actual file system operations during tests
-jest.mock('fs');
+// Also mock readFileSync to return version for version.txt (needed by lib/config.js)
+jest.mock('fs', () => {
+  const actualFs = jest.requireActual('fs');
+  return {
+    ...actualFs,
+    readFileSync: jest.fn((path, encoding) => {
+      if (typeof path === 'string' && path.includes('version.txt')) {
+        return '1.0.0\n';
+      }
+      return actualFs.readFileSync(path, encoding);
+    }),
+    appendFileSync: jest.fn(),
+    existsSync: jest.fn((path) => {
+      if (typeof path === 'string' && path.includes('version.txt')) {
+        return true;
+      }
+      return actualFs.existsSync(path);
+    })
+  };
+});
 
 // Mock crypto.randomUUID to return a predictable value for testing
 // In real usage, each delimiter would be unique

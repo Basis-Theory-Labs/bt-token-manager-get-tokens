@@ -1,8 +1,8 @@
 name: 'Basis Theory Token Retriever'
-description: 'Retrieves tokens from Basis Theory API and sets them as environment variables in GitHub Actions workflows'
+description: 'Retrieves token data from Basis Theory API and sets the value(s) as environment variable(s) in GitHub Actions workflow job(s)'
 author: 'Basis Theory'
 branding:
-  icon: 'key'
+  icon: 'lock'
   color: 'blue'
 
 inputs:

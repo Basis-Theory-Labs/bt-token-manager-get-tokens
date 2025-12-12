@@ -241,6 +241,19 @@ The action supports both GitHub Actions input format and legacy environment vari
 yarn build
 ```
 
+The build process automatically syncs the version from `version.txt` to `package.json`.
+
+### Version Management
+
+The project uses a centralized version management system:
+
+- **`version.txt`** - Single source of truth for the application version (located in repository root)
+- Version is read at runtime from `lib/config.js` via `config.VERSION`
+- `package.json` version is automatically synced via `yarn version:sync` script (runs during `yarn prepare`)
+- To update the version, simply edit `version.txt` and run `yarn version:sync` (or `yarn prepare`)
+
+**Note**: JSDoc `@version` tags reference `version.txt` rather than hardcoding version numbers.
+
 ### Testing
 
 The project includes comprehensive test coverage for all modules:
@@ -264,9 +277,10 @@ yarn test:coverage     # Run tests with coverage report
 ├── action.yml          # GitHub Action metadata
 ├── index.js            # Main entry point
 ├── post.js             # Post-action cleanup entry point
+├── version.txt         # Application version (single source of truth)
 ├── lib/                # Library modules
 │   ├── index.js        # Library exports
-│   ├── config.js       # Configuration constants
+│   ├── config.js       # Configuration constants (reads version.txt)
 │   ├── validators.js   # Input and environment validation
 │   ├── input-extractor.js  # Input extraction utilities
 │   ├── basis-theory-client.js  # Basis Theory API client

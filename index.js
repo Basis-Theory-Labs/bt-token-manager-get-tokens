@@ -42,7 +42,7 @@
  * All vars are automatically masked and unset during cleanup.
  * 
  * @author Basis Theory
- * @version 1.0.0
+ * @version Managed in version.txt (see lib/config.js)
  * @requires Node.js 20+ (required by GitHub Actions, current LTS)
  */
 

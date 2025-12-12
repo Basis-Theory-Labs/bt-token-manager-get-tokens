@@ -11,10 +11,11 @@
   "scripts": {
     "start": "node index.js",
     "build": "rollup --config rollup.config.js",
-    "prepare": "yarn build",
+    "prepare": "yarn build && yarn version:sync",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "version:sync": "node -e \"const fs=require('fs');const v=fs.readFileSync('version.txt','utf8').trim();const p=require('./package.json');p.version=v;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\\n');\""
   },
   "keywords": [
     "github-actions",
