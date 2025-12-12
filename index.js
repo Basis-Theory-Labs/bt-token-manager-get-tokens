@@ -43,7 +43,7 @@
  * 
  * @author Basis Theory
  * @version 1.0.0
- * @requires Node.js 20+ (required by GitHub Actions) or Node.js 18+ (for native fetch and crypto.randomUUID)
+ * @requires Node.js 20+ (required by GitHub Actions, current LTS)
  */
 
 const {

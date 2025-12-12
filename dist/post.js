@@ -27,10 +27,11 @@ function requireConfig () {
 	const BASIS_THEORY_API_URL = 'https://api.basistheory.com';
 
 	/**
-	 * Minimum required Node.js version (for native fetch support).
+	 * Minimum required Node.js version (required by GitHub Actions).
+	 * Node.js 20 is the current LTS version used by GitHub Actions.
 	 * @type {number}
 	 */
-	const MIN_NODE_VERSION = 18;
+	const MIN_NODE_VERSION = 20;
 
 	/**
 	 * Environment variable name for tracking temporary variables.
@@ -68,21 +69,21 @@ function requireValidators () {
 
 	/**
 	 * Validates that the runtime environment supports required features.
-	 * Checks for Node.js version and native fetch support.
+	 * Checks for Node.js version (20+ required by GitHub Actions) and native fetch support.
 	 * 
 	 * @throws {Error} If Node.js version is too old or fetch is unavailable.
 	 */
 	function validateRuntime() {
-	  // Check for native fetch (Node.js 18+)
+	  // Check for native fetch (available in Node.js 18+, but we require 20+ for GitHub Actions)
 	  if (typeof globalThis.fetch === 'undefined') {
-	    console.error(`This script requires Node.js ${config.MIN_NODE_VERSION}+ for native fetch support.`);
+	    console.error(`This script requires Node.js ${config.MIN_NODE_VERSION}+ (required by GitHub Actions).`);
 	    process.exit(1);
 	  }
 
-	  // Optional: Check Node.js version more precisely
+	  // Check Node.js version - must be 20+ for GitHub Actions
 	  const nodeVersion = process.version.match(/^v(\d+)/);
 	  if (nodeVersion && parseInt(nodeVersion[1]) < config.MIN_NODE_VERSION) {
-	    console.error(`This script requires Node.js ${config.MIN_NODE_VERSION}+. Current version: ${process.version}`);
+	    console.error(`This script requires Node.js ${config.MIN_NODE_VERSION}+ (required by GitHub Actions). Current version: ${process.version}`);
 	    process.exit(1);
 	  }
 	}
@@ -119,12 +120,62 @@ function requireValidators () {
 	    console.error('TOKEN_ID is required.');
 	    process.exit(1);
 	  }
+	  // Validate token ID format
+	  validateTokenId(tokenId);
+	}
+
+	/**
+	 * Validates that a token ID contains only alphanumeric characters and underscores.
+	 * 
+	 * @param {string} tokenId - The token ID to validate.
+	 * @throws {Error} If token ID format is invalid.
+	 */
+	function validateTokenId(tokenId) {
+	  // Token ID must contain only alphanumeric characters and underscores
+	  const tokenIdRegex = /^[A-Za-z0-9_]+$/;
+	  if (!tokenIdRegex.test(tokenId)) {
+	    console.error(
+	      'TOKEN_ID must contain only alphanumeric characters and underscores. ' +
+	      `Received: "${tokenId}"`
+	    );
+	    process.exit(1);
+	  }
+	}
+
+	/**
+	 * Validates that an environment variable name contains only alphanumeric characters and underscores.
+	 * 
+	 * @param {string} name - The environment variable name to validate.
+	 * @throws {Error} If environment variable name format is invalid.
+	 */
+	function validateEnvVarName(name) {
+	  // Environment variable name must contain only alphanumeric characters and underscores
+	  const envVarRegex = /^[A-Za-z0-9_]+$/;
+	  if (!envVarRegex.test(name)) {
+	    throw new Error(
+	      `Environment variable name must contain only alphanumeric characters and underscores. ` +
+	      `Received: "${name}"`
+	    );
+	  }
+	}
+
+	/**
+	 * Normalizes an environment variable name to uppercase.
+	 * 
+	 * @param {string} name - The environment variable name to normalize.
+	 * @returns {string} The uppercase environment variable name.
+	 */
+	function normalizeEnvVarName(name) {
+	  return name.toUpperCase();
 	}
 
 	validators = {
 	  validateRuntime,
 	  validateGitHubActions,
-	  validateInputs
+	  validateInputs,
+	  validateTokenId,
+	  validateEnvVarName,
+	  normalizeEnvVarName
 	};
 	return validators;
 }
@@ -218,7 +269,10 @@ function requireBasisTheoryClient () {
 
 	/**
 	 * Basis Theory API client.
-	 * Handles communication with the Basis Theory API.
+	 * Handles communication with the Basis Theory API for token retrieval.
+	 * 
+	 * Uses the Basis Theory REST API to fetch tokens by ID. Supports proper
+	 * error handling for various HTTP status codes.
 	 */
 	class BasisTheoryClient {
 	  /**
@@ -296,10 +350,17 @@ function requireEnvManager () {
 	const fs = require$$0;
 	const crypto = require$$1;
 	const config = requireConfig();
+	const { validateEnvVarName, normalizeEnvVarName } = requireValidators();
 
 	/**
 	 * Environment variable manager for GitHub Actions.
 	 * Manages setting, masking, and cleanup of environment variables.
+	 * 
+	 * This class handles:
+	 * - Setting environment variables via GITHUB_ENV file
+	 * - Masking sensitive values in GitHub Actions logs
+	 * - Tracking variables for later cleanup
+	 * - Unsetting variables during cleanup phase
 	 */
 	class EnvManager {
 	  /**
@@ -316,25 +377,36 @@ function requireEnvManager () {
 	   * Sets a single environment variable in GitHub Actions.
 	   * Masks the value in logs and uses a unique delimiter for multiline safety.
 	   * 
-	   * @param {string} name - The env var name.
+	   * Uses GitHub Actions heredoc syntax to safely handle multiline values.
+	   * Each variable is tracked for later cleanup.
+	   * 
+	   * Environment variable names are validated and normalized to uppercase.
+	   * 
+	   * @param {string} name - The env var name (will be validated and normalized to uppercase).
 	   * @param {string} value - The value to set (will be stringified if needed).
+	   * @throws {Error} If environment variable name format is invalid.
 	   */
 	  setEnvVar(name, value) {
+	    // Validate and normalize the environment variable name to uppercase
+	    validateEnvVarName(name);
+	    const normalizedName = normalizeEnvVarName(name);
+	    
 	    const stringValue = String(value);
 	    
-	    // Mask the value in GitHub Actions logs
+	    // Mask the value in GitHub Actions logs to prevent leaks
 	    console.log(`::add-mask::${stringValue}`);
 	    
 	    // Generate a unique delimiter for multiline safety
+	    // This prevents conflicts if the value contains the delimiter
 	    const delim = `BT_DELIM_${crypto.randomUUID().replace(/-/g, '')}`;
 	    
-	    // Write to GITHUB_ENV using heredoc syntax
-	    fs.appendFileSync(this.githubEnvPath, `${name}<<${delim}\n`);
+	    // Write to GITHUB_ENV using heredoc syntax for multiline support
+	    fs.appendFileSync(this.githubEnvPath, `${normalizedName}<<${delim}\n`);
 	    fs.appendFileSync(this.githubEnvPath, `${stringValue}\n`);
 	    fs.appendFileSync(this.githubEnvPath, `${delim}\n`);
 	    
-	    // Track for cleanup
-	    this.trackedVars.push(name);
+	    // Track normalized variable name for cleanup
+	    this.trackedVars.push(normalizedName);
 	  }
 
 	  /**
@@ -363,25 +435,33 @@ function requireEnvManager () {
 
 	  /**
 	   * Unsets all tracked environment variables.
-	   * Reads from BT_TEMP_VARS environment variable.
+	   * Reads from BT_TEMP_VARS environment variable to determine which
+	   * variables were set and need to be cleaned up.
+	   * 
+	   * This method is called automatically by the post-action step, but
+	   * can also be called manually via the cleanup input.
+	   * 
+	   * @returns {void} Returns early if no tracked variables exist.
 	   */
 	  cleanup() {
 	    const tempVarsStr = process.env[config.TEMP_VARS_ENV_NAME];
 	    if (!tempVarsStr) {
+	      // No tracked variables to clean up
 	      return;
 	    }
 
+	    // Parse comma-separated list of variable names
 	    const varsToUnset = tempVarsStr
 	      .split(',')
 	      .map(v => v.trim())
-	      .filter(v => v);
+	      .filter(v => v); // Remove empty strings
 
+	    // Unset each tracked variable by setting it to empty
 	    for (const varName of varsToUnset) {
-	      // Unset by setting to empty
 	      fs.appendFileSync(this.githubEnvPath, `${varName}=\n`);
 	    }
 
-	    // Unset the tracker
+	    // Unset the tracker variable itself
 	    fs.appendFileSync(this.githubEnvPath, `${config.TEMP_VARS_ENV_NAME}=\n`);
 	  }
 	}
@@ -402,15 +482,20 @@ var hasRequiredTokenProcessor;
 function requireTokenProcessor () {
 	if (hasRequiredTokenProcessor) return tokenProcessor;
 	hasRequiredTokenProcessor = 1;
+	const { validateEnvVarName, normalizeEnvVarName } = requireValidators();
+
 	/**
 	 * Processes token data and extracts environment variables.
 	 * Supports both simple string data and JSON parsing.
 	 * 
+	 * All environment variable names are normalized to uppercase and validated
+	 * to contain only alphanumeric characters and underscores.
+	 * 
 	 * @param {*} tokenData - The token data (string, object, etc.).
 	 * @param {string} tokenId - The token ID (used as env var name if not parsing JSON).
 	 * @param {boolean} parseJson - Whether to parse the data as JSON.
-	 * @returns {Object<string, string>} Object with env var names as keys and values as values.
-	 * @throws {Error} If JSON parsing fails or data is invalid.
+	 * @returns {Object<string, string>} Object with env var names as keys (uppercase) and values as values.
+	 * @throws {Error} If JSON parsing fails, data is invalid, or env var names are invalid.
 	 */
 	function processTokenData(tokenData, tokenId, parseJson) {
 	  if (parseJson) {
@@ -423,15 +508,20 @@ function requireTokenProcessor () {
 	/**
 	 * Processes simple token data (non-JSON).
 	 * Returns a single environment variable named after the token ID.
-	 * The key is the value of tokenId, and the value is the token data.
+	 * The key is normalized to uppercase and validated.
 	 * 
 	 * @param {*} tokenData - The token data.
 	 * @param {string} tokenId - The token ID (used as the environment variable key).
-	 * @returns {Object<string, string>} Object with one key-value pair where key = tokenId value.
+	 * @returns {Object<string, string>} Object with one key-value pair where key = uppercase tokenId.
+	 * @throws {Error} If tokenId format is invalid.
 	 */
 	function processSimpleTokenData(tokenData, tokenId) {
+	  // Validate and normalize the token ID to uppercase
+	  validateEnvVarName(tokenId);
+	  const normalizedKey = normalizeEnvVarName(tokenId);
+	  
 	  const result = {};
-	  result[tokenId] = String(tokenData);
+	  result[normalizedKey] = String(tokenData);
 	  return result;
 	}
 
@@ -439,16 +529,19 @@ function requireTokenProcessor () {
 	 * Processes JSON token data.
 	 * Parses the data as JSON and extracts key-value pairs.
 	 * 
+	 * Each key in the JSON object becomes an environment variable name,
+	 * and each value becomes the environment variable value (converted to string).
+	 * 
 	 * @param {*} tokenData - The token data (string or object).
 	 * @param {string} tokenId - The token ID (for error messages).
 	 * @returns {Object<string, string>} Object with env var names as keys and values as values.
-	 * @throws {Error} If JSON parsing fails or data is invalid.
+	 * @throws {Error} If JSON parsing fails or data is invalid (not an object, null, or array).
 	 */
 	function processJsonTokenData(tokenData, tokenId) {
 	  let parsedData;
 	  
 	  try {
-	    // Handle both string and already-parsed JSON
+	    // Handle both string JSON and already-parsed JSON objects
 	    parsedData = typeof tokenData === 'string' 
 	      ? JSON.parse(tokenData) 
 	      : tokenData;
@@ -456,15 +549,21 @@ function requireTokenProcessor () {
 	    throw new Error(`Failed to parse token data as JSON: ${parseErr.message}`);
 	  }
 
-	  // Validate that parsed data is a non-array object
+	  // Validate that parsed data is a non-array object (key-value pairs)
+	  // Arrays and null are not valid for environment variable mapping
 	  if (typeof parsedData !== 'object' || parsedData === null || Array.isArray(parsedData)) {
 	    throw new Error('Parsed token data must be a non-array object (key-value pairs).');
 	  }
 
-	  // Convert all values to strings
+	  // Convert all values to strings and normalize keys to uppercase
+	  // Validate that each key is a valid environment variable name
 	  const result = {};
 	  for (const [key, val] of Object.entries(parsedData)) {
-	    result[key] = String(val);
+	    // Validate the key format
+	    validateEnvVarName(key);
+	    // Normalize to uppercase
+	    const normalizedKey = normalizeEnvVarName(key);
+	    result[normalizedKey] = String(val);
 	  }
 
 	  return result;
@@ -523,6 +622,12 @@ function requirePost () {
 	/**
 	 * Post-action cleanup entry point.
 	 * Unsets all tracked environment variables.
+	 * 
+	 * This function runs automatically after the main action completes (whether
+	 * it succeeds or fails) as defined in action.yml. It gracefully handles
+	 * errors to prevent cleanup failures from breaking the workflow.
+	 * 
+	 * @throws {Error} Logs errors but does not throw to avoid breaking workflows.
 	 */
 	function run() {
 	  try {
@@ -531,6 +636,7 @@ function requirePost () {
 	    envManager.cleanup();
 	  } catch (err) {
 	    // Don't fail the workflow if cleanup fails, but log the error
+	    // This ensures cleanup errors don't break the workflow
 	    console.error('Cleanup failed:', err.message);
 	  }
 	}

@@ -44,10 +44,10 @@ describe('validators', () => {
 
     it('should exit with error when Node.js version is too old', () => {
       globalThis.fetch = jest.fn();
-      // Mock process.version to simulate an older Node.js version
+      // Mock process.version to simulate an older Node.js version (below 20)
       const originalVersion = process.version;
       Object.defineProperty(process, 'version', {
-        value: 'v17.0.0',
+        value: 'v19.0.0',
         configurable: true
       });
       

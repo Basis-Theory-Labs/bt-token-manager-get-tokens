@@ -177,9 +177,9 @@ However, this is typically not necessary as cleanup happens automatically via th
 
 ## Requirements
 
-- **Node.js 20+** (GitHub Actions provides this automatically via `using: 'node20'`)
-  - Minimum Node.js 18+ required for native `fetch` and `crypto.randomUUID` support
-  - GitHub Actions uses Node.js 20 by default
+- **Node.js 20+** (required by GitHub Actions, current LTS)
+  - GitHub Actions provides Node.js 20 automatically via `using: 'node20'`
+  - Node.js 20 is the minimum required version for this action
 - A valid **Basis Theory API key** with access to the token
 - The token must exist and be accessible with the provided API key
 - Must run in a **GitHub Actions environment** (requires `GITHUB_ENV` environment variable)
@@ -205,7 +205,7 @@ The action provides clear error messages for common issues:
 - **API errors**: "Failed to get token: [HTTP status] [error details]" (for non-404 HTTP errors)
 - **Invalid JSON**: "Failed to parse token data as JSON: [error details]"
 - **Invalid JSON structure**: "Parsed token data must be a non-array object (key-value pairs)."
-- **Runtime errors**: "This script requires Node.js 18+ for native fetch support."
+- **Runtime errors**: "This script requires Node.js 20+ (required by GitHub Actions)."
 - **Environment errors**: "This script must be run in a GitHub Actions environment."
 
 ## Technical Details
